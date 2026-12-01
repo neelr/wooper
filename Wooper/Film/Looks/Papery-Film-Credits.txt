@@ -1,0 +1,21 @@
+Papery film color profiles
+
+Based on the RawTherapee Film Simulation Collection (2015-09-20), by Pat David,
+Pavlov Dmitry and Michael Ezra. Licensed under CC BY-SA 4.0:
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Source revision: 3b3180f82d4dcea1e6e8c5648473539a910d7f49
+Source: https://github.com/cedeber/hald-clut/tree/master/HaldCLUT/Film%20Simulation
+Guide: https://rawpedia.pixls.us/film_simulation/
+
+Modifications: Hald PNGs resampled using trilinear interpolation into 33x33x33
+RGBA little-endian Float32 sRGB color cubes. These adapted profile data files
+remain available under CC BY-SA 4.0. Regenerate with scripts/prepare-film-looks.py.
+
+everyday: Fuji Astia 100F.png
+nature: Fuji Velvia 50.png
+night: Fuji Superia 800 2.png
+
+Film names identify the emulations only. Papery is not affiliated with the
+film manufacturers or Chromagraph, and does not use Chromagraph's color science.
+Grain, glow, exposure and warmth are separate Papery effects.

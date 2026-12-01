@@ -27,7 +27,7 @@ struct AppShell: View {
                               verticalRegular: verticalSizeClass == .regular)
     }
 
-    enum Tab { case papery, record, home, ds, comics }
+    enum Tab { case papery, film, record, home, ds, comics }
     @State private var selectedTab: Tab = .papery
 
     // Hardware identifier observed on the user's Duo ("flippy").
@@ -126,6 +126,10 @@ struct AppShell: View {
             PaperyListView(largePreviews: Self.isDuo)
                 .tabItem { Label("Papery", systemImage: "books.vertical.fill") }
                 .tag(Tab.papery)
+
+            FilmView()
+                .tabItem { Label("film", systemImage: "camera.filters") }
+                .tag(Tab.film)
 
             if !Self.isDuo {
                 RecordingListView()
