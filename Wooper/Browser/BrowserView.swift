@@ -42,7 +42,7 @@ struct BrowserView: View {
 
     var body: some View {
         BrowserSurface(session: session, allowsAnnotations: allowsAnnotations)
-        .ignoresSafeArea(.container, edges: .top)
+        .ignoresSafeArea(.container, edges: .vertical)
         .background(Color.paperyBg)
         .overlay(alignment: .topLeading) {
             if allowsAnnotations {

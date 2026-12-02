@@ -6,7 +6,7 @@ Annotations and their controls appear only with regular horizontal and vertical 
 
 A floating horizontal Liquid Glass palette at the top left alongside the status indicators offers scroll, pen, highlighter, and stroke eraser, with PencilKit rendering the ink. There is no title bar or bottom toolbar; a small bottom-left arrow returns to Papery. Two-finger taps undo and three-finger taps redo, with equivalent accessibility actions on the palette. History taps are disabled on the outside screen and cannot interrupt an active Pencil stroke.
 
-The page and ink extend behind the top status area, without a separate white strip. The bottom controls and keyboard still respect their safe areas.
+The page and ink extend behind the status area and home indicator, without separate white strips above or below the content. The floating controls and keyboard still respect their safe areas.
 
 Each browser starts in scroll mode: Pencil drags scroll immediately and short taps reach website links. Holding the tip still for 0.3 seconds toggles between scrolling and drawing, confirms with a haptic and selected tool, and retains that mode after the Pencil lifts. A hold toggles only once, leaves no dot, and allows subsequent movement in the same contact to use the new mode. The hand button selects scrolling; choosing an ink tool selects drawing. A small initial ink mark within 24 points is provisional: holding removes it before switching to scroll, without a jump or an undo step. Pauses during longer handwriting or an already-moving scroll cannot switch modes. Fingers normally interact with the website. There is no overflow menu on either screen.
 
