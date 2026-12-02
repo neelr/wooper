@@ -3,11 +3,13 @@ import Foundation
 enum PaperyError: LocalizedError {
     case notConfigured
     case badResponse(Int)
+    case serviceMessage(String)
 
     var errorDescription: String? {
         switch self {
         case .notConfigured: return "Papery isn't configured. Set your token in PaperyConfig.swift."
         case .badResponse(let code): return "Papery request failed (\(code))."
+        case .serviceMessage(let message): return message
         }
     }
 }
@@ -46,7 +48,14 @@ enum PaperyService {
     private static func send(_ req: URLRequest) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(for: req)
         let code = (response as? HTTPURLResponse)?.statusCode ?? -1
-        guard (200..<300).contains(code) else { throw PaperyError.badResponse(code) }
+        guard (200..<300).contains(code) else {
+            if req.url?.path.hasPrefix("/api/curius/") == true,
+               let response = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let message = response["message"] as? String, !message.isEmpty {
+                throw PaperyError.serviceMessage(String(message.prefix(300)))
+            }
+            throw PaperyError.badResponse(code)
+        }
         return data
     }
 
