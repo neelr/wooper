@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: xcode-27-xlarge
+    runs-on: xcode-27
     steps:
       - name: Checkout
         uses: actions/checkout@v4
