@@ -27,7 +27,7 @@ struct AppShell: View {
                               verticalRegular: verticalSizeClass == .regular)
     }
 
-    enum Tab { case papery, film, record, home, ds, comics }
+    enum Tab { case papery, film, record, home, ds, comics, sketches }
     @State private var selectedTab: Tab = .papery
 
     // Hardware identifier observed on the user's Duo ("flippy").
@@ -147,6 +147,13 @@ struct AppShell: View {
                     .tag(Tab.ds)
             }
 
+            // Drawing, DS and comics are Flippy (Duo) only; Record and Home are personal-phone only.
+            if Self.isDuo {
+                SketchesView()
+                    .tabItem { Label("Sketches", systemImage: "scribble.variable") }
+                    .tag(Tab.sketches)
+            }
+
             if !Self.isDuo {
                 HomeControlView()
                     .tabItem { Label("Home", systemImage: "lightbulb.fill") }
@@ -164,6 +171,10 @@ struct AppShell: View {
             if !supported { ds.pause(); if selectedTab == .ds || selectedTab == .comics { selectedTab = .papery } }
         }
         .onChange(of: selectedTab) { _, tab in if tab != .ds { ds.pause() } }
+        .onReceive(NotificationCenter.default.publisher(for: .openHomeTab)) { _ in
+            // tapped a home notification (doorbell)
+            if !Self.isDuo { selectedTab = .home }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .startRecordingIntent)) { _ in
             if !Self.isDuo { selectedTab = .record }
             if !recorder.isRecording {

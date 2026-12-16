@@ -1,15 +1,39 @@
 import BackgroundTasks
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 extension Notification.Name {
     /// Posted when a silent push says the papery list changed server-side;
     /// any visible list should reload rather than wait for pull-to-refresh.
     static let paperyServerChanged = Notification.Name("paperyServerChanged")
+    /// Posted when the user taps a home alert (e.g. the doorbell).
+    static let openHomeTab = Notification.Name("openHomeTab")
 }
 
-/// Maintains Papery push notifications and offline cache refresh.
-final class WooperAppDelegate: NSObject, UIApplicationDelegate {
+/// Maintains Papery push notifications and offline cache refresh, plus visible
+/// home alerts (doorbell) that papery's /api/notify sends to the same token.
+final class WooperAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+
+    /// Ask once for alert permission. Called from the Home tab, so only the
+    /// personal phone (where Home exists) ever prompts.
+    static func requestHomeAlerts() async {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+    }
+
+    // Show home alerts as banners even while the app is open.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if response.notification.request.content.userInfo["tab"] as? String == "home" {
+            await MainActor.run { NotificationCenter.default.post(name: .openHomeTab, object: nil) }
+        }
+    }
     static let paperyRefreshTaskID = "com.neelr.Wooper.paperyrefresh"
 
 
@@ -42,6 +66,7 @@ final class WooperAppDelegate: NSObject, UIApplicationDelegate {
         // papery's server pings us when an article is saved, so the reader can
         // be topped up within seconds instead of at the next 5-min window.
         application.registerForRemoteNotifications()
+        UNUserNotificationCenter.current().delegate = self
         return true
     }
 
@@ -60,6 +85,8 @@ final class WooperAppDelegate: NSObject, UIApplicationDelegate {
         didReceiveRemoteNotification userInfo: [AnyHashable: Any],
         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
+        // Visible home alerts (they carry "tab") aren't papery sync nudges.
+        if userInfo["tab"] != nil { completionHandler(.noData); return }
         paperyLog("[papery] apns push received")
         NotificationCenter.default.post(name: .paperyServerChanged, object: nil)
         Task {

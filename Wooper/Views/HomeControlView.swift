@@ -12,6 +12,8 @@ struct HomeControlView: View {
     @State private var lights: [Light] = []
     @State private var sensors: Sensors?
     @State private var vacuumState: String = "—"
+    @State private var doorbell: [DoorbellChunk] = []
+    @State private var buttons: [DoorbellButton] = []
     @State private var errorText: String?
     @State private var loaded = false
 
@@ -31,6 +33,7 @@ struct HomeControlView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 22) {
+                            if !doorbell.isEmpty || !buttons.isEmpty { doorbellSection }
                             lightsSection
                             vacuumSection
                             sensorsSection
@@ -51,6 +54,7 @@ struct HomeControlView: View {
         .preferredColorScheme(.light)
         .tint(Color.paperyInk)
         .task { await load() }
+        .task { await WooperAppDelegate.requestHomeAlerts() }   // doorbell notifications
         .onReceive(ticker) { _ in Task { await load(silent: true) } }
     }
 
@@ -71,6 +75,57 @@ struct HomeControlView: View {
                     onInteracting: { interacting = $0 })
             }
         }
+    }
+
+    /// Rings condensed into 3-minute chunks by the server; recent ones are lit.
+    private var doorbellSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                sectionHeader("doorbell")
+                Spacer()
+                ForEach(buttons) { b in
+                    Text("\(b.door) \(b.pct.map { "\($0)%" } ?? "—")")
+                        .font(.system(.caption2, design: .monospaced).weight(b.low ? .bold : .regular))
+                        .foregroundStyle(b.low ? Color.red : Color.paperyMeta)
+                }
+            }
+            if !doorbell.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(doorbell.prefix(8).enumerated()), id: \.element.id) { i, c in
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(Date().timeIntervalSince(c.lastDate) < 180 ? amber : Color.paperyMeta.opacity(0.35))
+                            .frame(width: 8, height: 8)
+                        Text("\(c.door) door")
+                            .font(.system(.body, design: .monospaced))
+                            .foregroundStyle(Color.paperyInk)
+                        Spacer()
+                        Text(when(c))
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(Color.paperyMeta)
+                        if c.count > 1 {
+                            Text("×\(c.count)")
+                                .font(.system(.caption, design: .monospaced).weight(.semibold))
+                                .foregroundStyle(Color.paperyInk)
+                        }
+                    }
+                    .padding(.vertical, 10).padding(.horizontal, 14)
+                    if i < min(doorbell.count, 8) - 1 { Divider().opacity(0.5) }
+                }
+            }
+            .background(cardBackground)
+            }
+        }
+    }
+
+    private func when(_ c: DoorbellChunk) -> String {
+        let t = DateFormatter(); t.dateFormat = "h:mm a"
+        var day = ""
+        let cal = Calendar.current
+        if cal.isDateInYesterday(c.firstDate) { day = "yesterday " }
+        else if !cal.isDateInToday(c.firstDate) { let d = DateFormatter(); d.dateFormat = "MMM d "; day = d.string(from: c.firstDate) }
+        let start = day + t.string(from: c.firstDate)
+        return c.count > 1 && c.last - c.first >= 60 ? "\(start)–\(t.string(from: c.lastDate))" : start
     }
 
     private var vacuumSection: some View {
@@ -184,6 +239,7 @@ struct HomeControlView: View {
         do {
             let s = try await HomeService.fetchState()
             sensors = s.sensors                                   // sensors always refresh
+            buttons = s.buttons ?? []
             let applyControls = !interacting && Date() >= holdUntil
             if applyControls {
                 lights = s.lights
@@ -191,6 +247,7 @@ struct HomeControlView: View {
             }
             errorText = nil
             loaded = true
+            if let log = try? await HomeService.fetchDoorbell() { doorbell = log }
         } catch {
             if !silent { errorText = error.localizedDescription }
             loaded = true

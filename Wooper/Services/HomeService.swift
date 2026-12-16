@@ -15,7 +15,7 @@ enum HomeServiceError: LocalizedError {
 /// Stateless client for the `home` smart-home API over the tailnet.
 /// Same enum-of-static-async-methods shape as ClaudeService / NotionService.
 enum HomeService {
-    static let base = "http://home.tail90f369.ts.net"
+    static let base = "https://home.tail90f369.ts.net"
     private static let key = Secrets.homeAPIKey
 
     private static func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) throws -> URLRequest {
@@ -41,6 +41,11 @@ enum HomeService {
     static func fetchState() async throws -> HomeState {
         let data = try await send(try request("/api/state"))
         return try JSONDecoder().decode(HomeState.self, from: data)
+    }
+
+    static func fetchDoorbell() async throws -> [DoorbellChunk] {
+        let data = try await send(try request("/api/doorbell"))
+        return try JSONDecoder().decode([DoorbellChunk].self, from: data)
     }
 
     static func toggle(_ id: String) async throws {
