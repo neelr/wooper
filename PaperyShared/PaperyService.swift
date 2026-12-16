@@ -49,7 +49,8 @@ enum PaperyService {
         let (data, response) = try await URLSession.shared.data(for: req)
         let code = (response as? HTTPURLResponse)?.statusCode ?? -1
         guard (200..<300).contains(code) else {
-            if req.url?.path.hasPrefix("/api/curius/") == true,
+            if let path = req.url?.path,
+               (path.hasPrefix("/api/curius/") || path == "/api/recommendations"),
                let response = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let message = response["message"] as? String, !message.isEmpty {
                 throw PaperyError.serviceMessage(String(message.prefix(300)))
@@ -168,6 +169,87 @@ enum PaperyService {
         let data = try await send(try makeRequest("/api/save", method: "POST", body: body))
         let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         return obj?["id"] as? Int
+    }
+
+    // MARK: - Recommendations & Firehose
+
+    /// Fetch curated personal recommendations (`/api/recommendations`).
+    /// Pass `windowDays: 1` for the daily shelf, or `minAgeDays: 1` for older gems.
+    static func recommendations(
+        windowDays: Int? = nil,
+        minAgeDays: Int? = nil,
+        limit: Int = 10,
+        excludeIds: [Int] = [],
+        refresh: Bool = false
+    ) async throws -> [RecommendedItem] {
+        guard !PaperyConfig.token.isEmpty,
+              PaperyConfig.token != "REPLACE_WITH_PAPERY_TOKEN",
+              var comps = URLComponents(string: base + "/api/recommendations")
+        else { throw PaperyError.notConfigured }
+
+        var queryItems: [URLQueryItem] = [
+            URLQueryItem(name: "limit", value: String(limit)),
+        ]
+        if let windowDays {
+            queryItems.append(URLQueryItem(name: "window_days", value: String(windowDays)))
+        }
+        if let minAgeDays {
+            queryItems.append(URLQueryItem(name: "min_age_days", value: String(minAgeDays)))
+        }
+        if !excludeIds.isEmpty {
+            let joined = excludeIds.prefix(30).map(String.init).joined(separator: ",")
+            queryItems.append(URLQueryItem(name: "exclude_ids", value: joined))
+        }
+        if refresh {
+            queryItems.append(URLQueryItem(name: "refresh", value: "1"))
+        }
+        comps.queryItems = queryItems
+        guard let url = comps.url else { throw PaperyError.notConfigured }
+
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(PaperyConfig.token)", forHTTPHeaderField: "Authorization")
+        req.timeoutInterval = 45
+        let data = try await send(req)
+        struct Response: Decodable { let results: [RecommendedItem] }
+        return try JSONDecoder().decode(Response.self, from: data).results
+    }
+
+    /// Fetch raw firehose items (`/api/ingest`) for endless scrolling.
+    static func firehose(
+        kind: FirehoseKind = .all,
+        sort: FirehoseSort = .recent,
+        status: String = "new",
+        limit: Int = 40,
+        offset: Int = 0
+    ) async throws -> [FirehoseItem] {
+        guard !PaperyConfig.token.isEmpty,
+              PaperyConfig.token != "REPLACE_WITH_PAPERY_TOKEN",
+              var comps = URLComponents(string: base + "/api/ingest")
+        else { throw PaperyError.notConfigured }
+
+        var queryItems: [URLQueryItem] = [
+            URLQueryItem(name: "status", value: status),
+            URLQueryItem(name: "sort", value: sort.rawValue),
+            URLQueryItem(name: "limit", value: String(limit)),
+            URLQueryItem(name: "offset", value: String(offset)),
+        ]
+        if let kindValue = kind.queryValue {
+            queryItems.append(URLQueryItem(name: "kind", value: kindValue))
+        }
+        comps.queryItems = queryItems
+        guard let url = comps.url else { throw PaperyError.notConfigured }
+
+        var req = URLRequest(url: url)
+        req.setValue("Bearer \(PaperyConfig.token)", forHTTPHeaderField: "Authorization")
+        req.timeoutInterval = 20
+        let data = try await send(req)
+        struct Response: Decodable { let items: [FirehoseItem] }
+        return try JSONDecoder().decode(Response.self, from: data).items
+    }
+
+    /// Update an ingested firehose item's status (`saved`, `dismissed`, `snoozed`, `new`).
+    static func setIngestedStatus(id: Int, status: String) async throws {
+        try await send(try makeRequest("/api/ingest/\(id)/status", method: "POST", body: ["status": status]))
     }
 
     // MARK: - Lens e-reader relay (BLE sync)

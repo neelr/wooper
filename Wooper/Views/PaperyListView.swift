@@ -141,6 +141,7 @@ struct PaperyListView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var store = PaperyStore()
     @State private var feed = CuriusFeedStore()
+    @State private var recommendationFeed = PaperyFeedStore()
     @State private var curiusPosting: Set<Int> = []
     @State private var curiusError: String?
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -188,7 +189,13 @@ struct PaperyListView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbarBackground(Color.paperyBg, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink {
+                        PaperyFeedView(store: recommendationFeed)
+                    } label: {
+                        Label("Feed", systemImage: "bell")
+                    }
+
                     // Compact, standard filter affordance: an icon menu that
                     // fills in when a non-default filter is active.
                     Menu {
