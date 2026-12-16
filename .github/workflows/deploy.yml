@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: xcode-27
+    runs-on: xcode-27-xlarge
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,10 +45,45 @@ jobs:
         if: steps.melonds-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-ds-core.sh
 
+      - name: Cache XcodeGen
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/xcodegen
+          key: xcodegen-arm64-v1
+
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
-          xcodegen generate
+          if [ ! -x "$HOME/.cache/xcodegen/bin/xcodegen" ]; then
+            mkdir -p "$HOME/.cache/xcodegen"
+            if curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"; then
+              unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen-extract"
+              cp -R "$RUNNER_TEMP/xcodegen-extract/xcodegen/"* "$HOME/.cache/xcodegen/"
+            else
+              HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+            fi
+          fi
+          if [ -x "$HOME/.cache/xcodegen/bin/xcodegen" ]; then
+            "$HOME/.cache/xcodegen/bin/xcodegen" generate
+          else
+            xcodegen generate
+          fi
+
+      - name: Cache SwiftPM packages
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ci-xcode/SourcePackages
+          key: wooper-spm-xcode27-${{ hashFiles('project.yml') }}
+          restore-keys: |
+            wooper-spm-xcode27-
+
+      - name: Cache Xcode DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ci-xcode/DerivedData
+          key: wooper-deriveddata-xcode27-${{ hashFiles('project.yml') }}-${{ github.sha }}
+          restore-keys: |
+            wooper-deriveddata-xcode27-${{ hashFiles('project.yml') }}-
+            wooper-deriveddata-xcode27-
 
       - name: Prepare App Store Connect API key
         env:
@@ -76,6 +111,8 @@ jobs:
               -scheme Wooper \
               -configuration Release \
               -destination 'generic/platform=iOS' \
+              -derivedDataPath "$HOME/Library/Caches/ci-xcode/DerivedData" \
+              -clonedSourcePackagesDirPath "$HOME/Library/Caches/ci-xcode/SourcePackages" \
               -archivePath "$RUNNER_TEMP/Wooper.xcarchive" \
               CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
               -allowProvisioningUpdates \
