@@ -69,18 +69,22 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          xcodebuild \
-            -project Wooper.xcodeproj \
-            -scheme Wooper \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Wooper.xcarchive" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            archive
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          archive_cmd() {
+            xcodebuild \
+              -project Wooper.xcodeproj \
+              -scheme Wooper \
+              -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$RUNNER_TEMP/Wooper.xcarchive" \
+              CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+              -authenticationKeyID "$ASC_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+              archive
+          }
+          archive_cmd || archive_cmd
 
       - name: Upload to TestFlight
         env:
