@@ -81,11 +81,40 @@ struct CuriusFeedView: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button {
-                                    if let url = URL(string: item.url) { openURL(url) }
-                                } label: {
-                                    Label("Open article", systemImage: "safari")
+                                if let url = URL(string: item.url) {
+                                    ShareLink(item: url, subject: Text(item.title.isEmpty ? item.url : item.title)) {
+                                        Label("Share…", systemImage: "square.and.arrow.up")
+                                    }
+                                } else {
+                                    ShareLink(item: item.url) {
+                                        Label("Share…", systemImage: "square.and.arrow.up")
+                                    }
                                 }
+                                Button {
+                                    UIPasteboard.general.string = item.url
+                                } label: {
+                                    Label("Copy Link", systemImage: "doc.on.doc")
+                                }
+                                if !item.title.isEmpty && item.title != item.url {
+                                    Button {
+                                        UIPasteboard.general.string = item.title
+                                    } label: {
+                                        Label("Copy Title", systemImage: "text.quote")
+                                    }
+                                }
+                                if let url = URL(string: item.url) {
+                                    Button {
+                                        openURL(url)
+                                    } label: {
+                                        Label("Open Article", systemImage: "doc.text")
+                                    }
+                                    Button {
+                                        UIApplication.shared.open(url)
+                                    } label: {
+                                        Label("Open in Safari", systemImage: "safari")
+                                    }
+                                }
+                                Divider()
                                 Button {
                                     Task { await store.save(item) }
                                 } label: {

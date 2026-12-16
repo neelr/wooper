@@ -33,6 +33,30 @@ struct RecordingListView: View {
                             }
                             .listRowBackground(Color.paperyBg)
                             .listRowSeparatorTint(Color.paperyMeta.opacity(0.3))
+                            .contextMenu {
+                                ShareLink(item: recording.fileURL, subject: Text(recording.title)) {
+                                    Label("Share Audio…", systemImage: "square.and.arrow.up")
+                                }
+                                if let link = recording.notionURL ?? recording.cdnURL {
+                                    Button {
+                                        UIPasteboard.general.string = link
+                                    } label: {
+                                        Label("Copy Link", systemImage: "doc.on.doc")
+                                    }
+                                }
+                                Button {
+                                    UIPasteboard.general.string = recording.title
+                                } label: {
+                                    Label("Copy Title", systemImage: "text.quote")
+                                }
+                                Divider()
+                                Button(role: .destructive) {
+                                    try? FileManager.default.removeItem(at: recording.fileURL)
+                                    modelContext.delete(recording)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                         }
                         .onDelete(perform: deleteRecordings)
                     }

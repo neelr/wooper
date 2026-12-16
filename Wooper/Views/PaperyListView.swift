@@ -253,6 +253,65 @@ struct PaperyListView: View {
                                  isReposted: store.isReposted(paper))
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        if let url = URL(string: paper.url) {
+                            ShareLink(item: url, subject: Text(paper.displayTitle)) {
+                                Label("Share…", systemImage: "square.and.arrow.up")
+                            }
+                        } else {
+                            ShareLink(item: paper.url) {
+                                Label("Share…", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                        Button {
+                            UIPasteboard.general.string = paper.url
+                        } label: {
+                            Label("Copy Link", systemImage: "doc.on.doc")
+                        }
+                        if paper.displayTitle != paper.url {
+                            Button {
+                                UIPasteboard.general.string = paper.displayTitle
+                            } label: {
+                                Label("Copy Title", systemImage: "text.quote")
+                            }
+                        }
+                        if let url = URL(string: paper.url) {
+                            Button {
+                                UIApplication.shared.open(url)
+                            } label: {
+                                Label("Open in Safari", systemImage: "safari")
+                            }
+                        }
+                        Divider()
+                        Button {
+                            Task { await store.toggleRead(paper) }
+                        } label: {
+                            Label(paper.isRead ? "Mark Unread" : "Mark Read",
+                                  systemImage: paper.isRead ? "circle" : "checkmark.circle")
+                        }
+                        Button {
+                            Task { await store.toggleLike(paper) }
+                        } label: {
+                            Label(paper.isLiked ? "Unlike" : "Like",
+                                  systemImage: paper.isLiked ? "heart.slash" : "heart")
+                        }
+                        Button {
+                            repostToCurius(paper)
+                        } label: {
+                            Label(store.isReposted(paper) ? "Reposted to Curius" : "Repost to Curius",
+                                  systemImage: store.isReposted(paper) ? "checkmark" : "arrow.2.squarepath")
+                        }
+                        .disabled(curiusPosting.contains(paper.id) || store.isReposted(paper))
+                        Divider()
+                        Button(role: .destructive) {
+                            Task { await store.delete(paper) }
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    } preview: {
+                        PaperThumb(url: paper.url, width: 320, height: 240)
+                            .accessibilityLabel(paper.displayTitle)
+                    }
 
                     if largePreviews && horizontalSizeClass == .regular {
                         Button {
@@ -298,17 +357,7 @@ struct PaperyListView: View {
                     }
                     .tint(.paperyHeart)
                     Button {
-                        guard curiusPosting.insert(paper.id).inserted else { return }
-                        curiusError = nil
-                        Task { @MainActor in
-                            defer { curiusPosting.remove(paper.id) }
-                            do {
-                                try await PaperyService.crossPostToCurius(url: paper.url, title: paper.displayTitle)
-                                store.rememberRepost(paper)
-                            } catch {
-                                curiusError = "Couldn't post to Curius. \(error.localizedDescription)"
-                            }
-                        }
+                        repostToCurius(paper)
                     } label: {
                         Label(store.isReposted(paper) ? "reposted" : "curius",
                               systemImage: store.isReposted(paper) ? "checkmark" : "arrow.2.squarepath")
@@ -327,6 +376,20 @@ struct PaperyListView: View {
         .refreshable {
             await store.load()
             Task.detached { await PaperyCache.refresh() }
+        }
+    }
+
+    private func repostToCurius(_ paper: Paper) {
+        guard curiusPosting.insert(paper.id).inserted else { return }
+        curiusError = nil
+        Task { @MainActor in
+            defer { curiusPosting.remove(paper.id) }
+            do {
+                try await PaperyService.crossPostToCurius(url: paper.url, title: paper.displayTitle)
+                store.rememberRepost(paper)
+            } catch {
+                curiusError = "Couldn't post to Curius. \(error.localizedDescription)"
+            }
         }
     }
 }
